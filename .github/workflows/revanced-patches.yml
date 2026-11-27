@@ -1,0 +1,57 @@
+# Builds the YTDead patch bundle for ReVanced Manager (revanced/build.sh): ReVanced's official
+# patches plus the "YTDead ad blocking" patch. Every build is kept as a workflow artifact. A push
+# to main, or running this workflow by hand, also publishes the bundle to the release
+# "patches-latest" as YTDead-patches.rvp; that release is never marked latest, so the phone APK
+# download in the README is unaffected.
+name: Build ReVanced patches
+
+on:
+  push:
+    paths:
+      - "revanced/**"
+      - ".github/workflows/revanced-patches.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build patch bundle
+        env:
+          # ReVanced's build tools are on GitHub Packages, which needs a login even to read.
+          ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
+          ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          revanced/build.sh "$RUNNER_TEMP/revanced"
+          rvp=$(ls "$RUNNER_TEMP"/revanced/revanced-patches/patches/build/libs/patches-*.rvp | grep -v -e sources -e javadoc | head -n1)
+          mkdir -p out
+          cp "$rvp" out/YTDead-patches.rvp
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YTDead-patches
+          path: out/YTDead-patches.rvp
+
+      - name: Publish to the patches-latest release
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view patches-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create patches-latest --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --latest=false --prerelease \
+              --title "YTDead patches for ReVanced Manager" \
+              --notes "ReVanced's patches plus the YTDead ad blocking patch. Download YTDead-patches.rvp on your phone, then in ReVanced Manager add it as a patch bundle from storage."
+          fi
+          gh release upload patches-latest out/YTDead-patches.rvp --repo "$GITHUB_REPOSITORY" --clobber
