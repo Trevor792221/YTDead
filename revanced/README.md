@@ -10,7 +10,7 @@ YTDead's ad blocking for the official YouTube app, as a patch bundle for
 |---|---|
 | Removes ad data (`adPlacements`, `playerAds`, `adSlots`) from YouTube's responses | ReVanced's **Video ads** patch stops the app loading video ads |
 | Removes ad renderers from feeds, search, watch-next and Shorts; hides leftover ad boxes | ReVanced's **Hide ads** patch filters the same ad types |
-| Blocks ad servers, ad-break and mid-roll lookups, ad tracking pings and stitched ad streams (`background.js`) | **YTDead ad blocking**: the same rules, applied to every request the app makes through Cronet ([`YTDeadAdBlockingPatch.java`](overlay/extensions/youtube/src/main/java/app/revanced/extension/youtube/patches/YTDeadAdBlockingPatch.java)) |
+| Blocks ad servers, ad-break and mid-roll lookups, ad tracking pings and stitched ad streams (`background.js`) | **YTDead ad blocking**: the same rules, applied to every request the app makes through Cronet ([`YTDeadAdBlockingPatch.java`](overlay/extensions/ytdead/src/main/java/app/revanced/extension/ytdead/YTDeadAdBlockingPatch.java)) |
 | Mutes, skips and fast-forwards ads that still play | Not needed: with the patches above, the ads are never loaded |
 
 A blocked request is pointed at `https://127.0.0.1/`, so it fails at once, like a request an
@@ -22,6 +22,8 @@ settings in YouTube (on by default).
 1. On your phone, download **YTDead-patches.rvp** from the
    [`patches-latest` release](../../../releases/tag/patches-latest).
 2. In ReVanced Manager, add a patch bundle from storage and pick that file.
+   This bundle already holds all of ReVanced's own patches, so you can turn off ReVanced's
+   official bundle in Manager; patching with both on gives each patch twice.
 3. Patch YouTube with that bundle. Keep **Video ads**, **Hide ads** and **YTDead ad blocking**
    selected. You also need **GmsCore support** (on by default) and
    [MicroG-RE](https://github.com/ReVanced/GmsCore) to sign in. Use a YouTube version the

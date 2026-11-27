@@ -16,7 +16,20 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val EXTENSION_CLASS_DESCRIPTOR =
-    "Lapp/revanced/extension/youtube/patches/YTDeadAdBlockingPatch;"
+    "Lapp/revanced/extension/ytdead/YTDeadAdBlockingPatch;"
+
+/**
+ * Adds YTDead's extension code (extensions/ytdead) on top of ReVanced's YouTube extension.
+ *
+ * It has a file name of its own, and the patch's settings strings are added in code rather than
+ * through the shared strings file, because ReVanced Manager can load this bundle and ReVanced's
+ * official bundle together; resources with the same name then come from the official bundle.
+ */
+private val ytdeadExtensionPatch = bytecodePatch {
+    dependsOn(sharedExtensionPatch)
+
+    extendWith("extensions/ytdead.rve")
+}
 
 /**
  * YTDead's network layer of ad blocking (app/src/main/assets/extensions/tweaks/background.js),
@@ -34,7 +47,7 @@ val ytdeadAdBlockingPatch = bytecodePatch(
         "the way YTDead does. Use together with the Video ads and Hide ads patches.",
 ) {
     dependsOn(
-        sharedExtensionPatch,
+        ytdeadExtensionPatch,
         settingsPatch,
         addResourcesPatch,
     )
@@ -51,7 +64,18 @@ val ytdeadAdBlockingPatch = bytecodePatch(
     )
 
     apply {
-        addResources("youtube", "ad.ytdead.ytdeadAdBlockingPatch")
+        addResources(
+            name = "revanced_ytdead_block_ad_requests_title",
+            value = "Block ad requests (YTDead)",
+        )
+        addResources(
+            name = "revanced_ytdead_block_ad_requests_summary_on",
+            value = "Ad servers, ad-break lookups and ad tracking are blocked",
+        )
+        addResources(
+            name = "revanced_ytdead_block_ad_requests_summary_off",
+            value = "Ad servers, ad-break lookups and ad tracking are allowed",
+        )
 
         PreferenceScreen.ADS.addPreferences(
             SwitchPreference("revanced_ytdead_block_ad_requests"),

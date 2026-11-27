@@ -27,27 +27,8 @@ git -C "$src" fetch -q --depth 1 origin "$PATCHES_COMMIT"
 git -C "$src" checkout -q --force FETCH_HEAD
 git -C "$src" clean -q -fdx -e build -e .gradle
 
-# The YTDead patch and its extension code.
+# The YTDead patch (patches/) and its extension code (extensions/ytdead).
 cp -R "$here/overlay/." "$src/"
-
-# Settings strings for the patch, next to the other ad patches' strings of the YouTube app.
-python3 - "$src/patches/src/main/resources/addresources/values/strings.xml" <<'EOF'
-import sys
-path = sys.argv[1]
-text = open(path, encoding="utf-8").read()
-anchor = '        <patch id="ad.video.videoAdsPatch">'
-block = '''        <patch id="ad.ytdead.ytdeadAdBlockingPatch">
-            <string name="revanced_ytdead_block_ad_requests_title">Block ad requests (YTDead)</string>
-            <string name="revanced_ytdead_block_ad_requests_summary_on">Ad servers, ad-break lookups and ad tracking are blocked</string>
-            <string name="revanced_ytdead_block_ad_requests_summary_off">Ad servers, ad-break lookups and ad tracking are allowed</string>
-        </patch>
-'''
-if 'id="ad.ytdead.ytdeadAdBlockingPatch"' not in text:
-    youtube = text.index('<app id="youtube">')
-    at = text.index(anchor, youtube)
-    text = text[:at] + block + text[at:]
-    open(path, "w", encoding="utf-8").write(text)
-EOF
 
 # Name the bundle so it is told apart from ReVanced's own in ReVanced Manager.
 sed -i \

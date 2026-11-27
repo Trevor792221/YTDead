@@ -1,4 +1,4 @@
-package app.revanced.extension.youtube.patches;
+package app.revanced.extension.ytdead;
 
 import static java.lang.Boolean.TRUE;
 
