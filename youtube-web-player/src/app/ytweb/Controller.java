@@ -328,9 +328,13 @@ final class Controller {
     // --- Two-finger long press: the web player's menu ------------------------------------------
 
     void showMenu() {
+        boolean spoofing = WebPlayer.spoofingOn();
         String[] items = {
                 "Reload web player",
                 "Sign in to YouTube in the web player",
+                spoofing
+                        ? "Turn ReVanced's video stream spoofing off (restarts the app)"
+                        : "Turn ReVanced's video stream spoofing back on (restarts the app)",
                 "Use YouTube's own player for this video",
         };
         new AlertDialog.Builder(activity)
@@ -340,6 +344,9 @@ final class Controller {
                         reload();
                     } else if (which == 1) {
                         SignIn.show(activity, this::reload);
+                    } else if (which == 2) {
+                        WebPlayer.setSpoofing(!spoofing);
+                        restartApp();
                     } else {
                         skippedId = videoId;
                         js("window.ytweb && ytweb.pause()");
@@ -347,6 +354,16 @@ final class Controller {
                     }
                 })
                 .show();
+    }
+
+    /** The spoofing setting is read once per start, so it takes a restart. */
+    private void restartApp() {
+        Intent launch = activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            activity.startActivity(launch);
+        }
+        Runtime.getRuntime().exit(0);
     }
 
     // --- WebView callbacks --------------------------------------------------------------------

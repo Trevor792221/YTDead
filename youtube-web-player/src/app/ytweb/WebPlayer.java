@@ -16,13 +16,43 @@ import java.util.WeakHashMap;
 public final class WebPlayer {
     static final String TAG = "YTWeb";
 
+    private static final String PREFS = "ytweb";
+    private static final String KEY_SPOOF = "spoof_video_streams";
+
     private static final Map<Activity, Controller> controllers = new WeakHashMap<>();
     private static boolean started;
+    private static Application app;
 
     private WebPlayer() {
     }
 
-    public static void init(Application app) {
+    /**
+     * Called where ReVanced's "Spoof video streams" reads its setting (once per app start). The
+     * web player needs no spoofing, and with it YouTube's own player would play along underneath,
+     * so it is off unless turned back on in the web player's menu.
+     */
+    public static boolean spoofVideoStreams(boolean revancedSetting) {
+        try {
+            return revancedSetting && app != null
+                    && app.getSharedPreferences(PREFS, 0).getBoolean(KEY_SPOOF, false);
+        } catch (Throwable t) {
+            Log.e(TAG, "spoof setting", t);
+            return revancedSetting;
+        }
+    }
+
+    static boolean spoofingOn() {
+        return app != null && app.getSharedPreferences(PREFS, 0).getBoolean(KEY_SPOOF, false);
+    }
+
+    static void setSpoofing(boolean on) {
+        if (app != null) {
+            app.getSharedPreferences(PREFS, 0).edit().putBoolean(KEY_SPOOF, on).commit();
+        }
+    }
+
+    public static void init(Application application) {
+        app = application;
         try {
             if (started) {
                 return;
