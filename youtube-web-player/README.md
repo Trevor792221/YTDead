@@ -19,12 +19,16 @@ browser, but nothing has run inside the app yet.
   drags go to YouTube's UI, so swiping down to minimize and swiping into or out of full screen
   still work. In the mini player every touch goes to YouTube.
 - The web player's full-screen button presses YouTube's own full-screen button.
-- **Two-finger long press** on the player opens a menu: reload, sign in to YouTube in the web
-  player, turn ReVanced's video stream spoofing back on (restarts the app), or use YouTube's own
-  player for this video.
-- ReVanced's *Spoof video streams* is turned off when the app starts (the web player doesn't need
-  it, and with it YouTube's own player would play along underneath, so you'd hear both). The
-  menu can turn it back on.
+- **Two-finger long press** on the video opens a menu (it works over YouTube's own player too):
+  reload, sign in to YouTube in the web player, and the **YouTube's own player** toggle.
+- **YouTube's own player** is off by default. Off: the web player plays; ReVanced's *Spoof video
+  streams* stays off, and every video and audio request YouTube's player builds (ExoPlayer's
+  `DataSpec`) is sent nowhere, so it loads and plays nothing. On: YouTube's player plays as in
+  plain ReVanced (spoofing as set in ReVanced's settings) and the web player isn't shown.
+  Switching restarts the app.
+- Renamed to `app.ytweb.android.youtubeweb` and labelled *YouTube Web*, so it installs next to
+  ReVanced YouTube (`YTWEB_PACKAGE` and `YTWEB_LABEL` change them; the package name must be as long
+  as the input's, so the compiled resources keep their layout).
 - YTDead's ad removal (`app/src/main/assets/extensions/tweaks/ads-page.js` and `ads-player.js`)
   runs in the page, and the same ad requests are blocked.
 - The web player stops just before a video ends, so the website never moves to another video by
@@ -45,10 +49,12 @@ browser, but nothing has run inside the app yet.
    ```
 
    It needs a JDK, `zip` and `unzip`. It adds one call at the start of YouTube's
-   `Application.onCreate()` and one where ReVanced reads its spoofing setting, adds the mod as an extra `classesN.dex` and the page script as
+   `Application.onCreate()`, one where ReVanced reads its spoofing setting and one in ExoPlayer's
+   `DataSpec`, renames the package (`tools/apkfix.py`), adds the mod as an extra `classesN.dex` and the page script as
    `assets/ytweb/inject.js`, then signs with `ytweb.jks` (created on first run, not committed).
 
-Uninstall a copy signed with another key before installing. Sign in through GmsCore as with any
+Shorts and the muted previews in feeds use YouTube's own player, so they don't play while it is
+off. Uninstall a copy signed with another key before installing. Sign in through GmsCore as with any
 ReVanced build; the web player signs in separately (two-finger long press → Sign in).
 
 Never commit YouTube APKs: they are Google's.

@@ -2,6 +2,7 @@ package app.ytweb;
 
 import android.app.Activity;
 import android.app.Application;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 
@@ -17,42 +18,69 @@ public final class WebPlayer {
     static final String TAG = "YTWeb";
 
     private static final String PREFS = "ytweb";
-    private static final String KEY_SPOOF = "spoof_video_streams";
+    private static final String KEY_NATIVE_PLAYER = "native_player";
+    /** Where YouTube's own player's video requests go while it is off: refused at once. */
+    private static final Uri BLOCKED = Uri.parse("https://127.0.0.1:9/ytweb-native-player-off");
 
     private static final Map<Activity, Controller> controllers = new WeakHashMap<>();
     private static boolean started;
     private static Application app;
+    /**
+     * "YouTube's own player", read once per start (off by default). Off: the web player plays,
+     * and YouTube's player is kept from loading videos and from ReVanced's spoofing. On: YouTube's
+     * player plays as in plain ReVanced and the web player isn't shown.
+     */
+    private static volatile boolean nativePlayer;
 
     private WebPlayer() {
     }
 
+    static boolean nativePlayerOn() {
+        return nativePlayer;
+    }
+
+    static void setNativePlayer(boolean on) {
+        if (app != null) {
+            app.getSharedPreferences(PREFS, 0).edit().putBoolean(KEY_NATIVE_PLAYER, on).commit();
+        }
+    }
+
     /**
-     * Called where ReVanced's "Spoof video streams" reads its setting (once per app start). The
-     * web player needs no spoofing, and with it YouTube's own player would play along underneath,
-     * so it is off unless turned back on in the web player's menu.
+     * Called where ReVanced's "Spoof video streams" reads its setting (once per app start): no
+     * spoofing while YouTube's own player is off.
      */
     public static boolean spoofVideoStreams(boolean revancedSetting) {
+        return revancedSetting && nativePlayer;
+    }
+
+    /**
+     * Called for every request YouTube's player builds (ExoPlayer's DataSpec). While YouTube's
+     * player is off, its video and audio requests are sent nowhere, so it loads and plays nothing.
+     */
+    public static Uri nativeMediaUri(Uri uri) {
+        if (nativePlayer || uri == null) {
+            return uri;
+        }
         try {
-            return revancedSetting && app != null
-                    && app.getSharedPreferences(PREFS, 0).getBoolean(KEY_SPOOF, false);
+            String host = uri.getHost();
+            String path = uri.getPath();
+            if (host != null && path != null && host.endsWith(".googlevideo.com")
+                    && (path.contains("videoplayback") || path.contains("initplayback"))) {
+                return BLOCKED;
+            }
         } catch (Throwable t) {
-            Log.e(TAG, "spoof setting", t);
-            return revancedSetting;
+            // Leave it.
         }
-    }
-
-    static boolean spoofingOn() {
-        return app != null && app.getSharedPreferences(PREFS, 0).getBoolean(KEY_SPOOF, false);
-    }
-
-    static void setSpoofing(boolean on) {
-        if (app != null) {
-            app.getSharedPreferences(PREFS, 0).edit().putBoolean(KEY_SPOOF, on).commit();
-        }
+        return uri;
     }
 
     public static void init(Application application) {
         app = application;
+        try {
+            nativePlayer = app.getSharedPreferences(PREFS, 0).getBoolean(KEY_NATIVE_PLAYER, false);
+        } catch (Throwable t) {
+            Log.e(TAG, "settings", t);
+        }
         try {
             if (started) {
                 return;

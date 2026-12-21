@@ -35,7 +35,7 @@ import java.lang.ref.WeakReference;
  * website's player exactly over it (following its size and position every frame: full,
  * minimized, full screen), and loads whatever video YouTube's player has open.
  */
-final class Controller {
+final class Controller implements MenuGesture.Host {
     private static final String[] PLAYER_CLASSES = {
             "com.google.android.apps.youtube.app.player.YouTubePlayerViewNotForReflection",
     };
@@ -53,7 +53,6 @@ final class Controller {
     private ViewTreeObserver.OnPreDrawListener preDraw;
 
     private String videoId;      // the video the web player has loaded
-    private String skippedId;    // "use YouTube's player for this video"
     private boolean shown;
     private boolean mini;
     private boolean destroyed;
@@ -78,6 +77,7 @@ final class Controller {
     }
 
     void onResume() {
+        MenuGesture.install(activity, this);
         handler.removeCallbacks(poll);
         handler.post(poll);
     }
@@ -100,22 +100,20 @@ final class Controller {
     // --- Finding the player and following it -----------------------------------------------
 
     private void tick() {
-        if (!VideoIds.available()) {
-            return;
-        }
         View p = player.get();
         if (p == null || !p.isAttachedToWindow()) {
             p = findPlayer();
             player = new WeakReference<>(p);
         }
-        if (p == null) {
+        // With YouTube's own player on, the web player isn't used (the menu still is).
+        if (p == null || WebPlayer.nativePlayerOn() || !VideoIds.available()) {
             return;
         }
         if (overlay == null) {
             setUp();
         }
         String id = VideoIds.current();
-        if (id != null && !id.equals(videoId) && !id.equals(skippedId)) {
+        if (id != null && !id.equals(videoId)) {
             load(id);
         }
         if (content.getChildAt(content.getChildCount() - 1) != overlay) {
@@ -164,7 +162,7 @@ final class Controller {
             return;
         }
         View p = player.get();
-        float alpha = (p != null && videoId != null && !videoId.equals(skippedId)
+        float alpha = (p != null && videoId != null
                 && p.isAttachedToWindow() && p.isShown())
                 ? boundsIn(p, content, bounds) : 0f;
         int w = Math.round(bounds.width());
@@ -205,6 +203,14 @@ final class Controller {
      * ancestor's position, scroll and transform. Returns the combined alpha, 0 if {@code v} is
      * not inside {@code root}.
      */
+    @Override
+    public boolean playerBounds(RectF out) {
+        View p = player.get();
+        View decor = activity.getWindow() != null ? activity.getWindow().getDecorView() : null;
+        return p != null && decor != null && p.isAttachedToWindow() && p.isShown()
+                && boundsIn(p, decor, out) > 0.05f && out.width() > 1 && out.height() > 1;
+    }
+
     private float boundsIn(View v, View root, RectF out) {
         out.set(0, 0, v.getWidth(), v.getHeight());
         float alpha = 1f;
@@ -231,7 +237,7 @@ final class Controller {
 
     private void setUp() {
         content = activity.findViewById(android.R.id.content);
-        overlay = new Overlay(activity, this);
+        overlay = new Overlay(activity);
         overlay.setBackgroundColor(Color.BLACK);
         web = createWebView();
         overlay.addView(web, new FrameLayout.LayoutParams(
@@ -290,7 +296,6 @@ final class Controller {
         if (videoId != null) {
             String id = videoId;
             videoId = null;
-            skippedId = null;
             load(id);
         }
     }
@@ -327,36 +332,31 @@ final class Controller {
 
     // --- Two-finger long press: the web player's menu ------------------------------------------
 
-    void showMenu() {
-        boolean spoofing = WebPlayer.spoofingOn();
-        String[] items = {
-                "Reload web player",
-                "Sign in to YouTube in the web player",
-                spoofing
-                        ? "Turn ReVanced's video stream spoofing off (restarts the app)"
-                        : "Turn ReVanced's video stream spoofing back on (restarts the app)",
-                "Use YouTube's own player for this video",
-        };
+    @Override
+    public void showMenu() {
+        boolean nativeOn = WebPlayer.nativePlayerOn();
+        java.util.List<String> items = new java.util.ArrayList<>();
+        java.util.List<Runnable> actions = new java.util.ArrayList<>();
+        if (!nativeOn) {
+            items.add("Reload web player");
+            actions.add(this::reload);
+            items.add("Sign in to YouTube in the web player");
+            actions.add(() -> SignIn.show(activity, this::reload));
+        }
+        items.add(nativeOn
+                ? "YouTube's own player: on. Turn off and use the web player (restarts the app)"
+                : "YouTube's own player: off. Turn on instead of the web player (restarts the app)");
+        actions.add(() -> {
+            WebPlayer.setNativePlayer(!nativeOn);
+            restartApp();
+        });
         new AlertDialog.Builder(activity)
                 .setTitle("Web player")
-                .setItems(items, (d, which) -> {
-                    if (which == 0) {
-                        reload();
-                    } else if (which == 1) {
-                        SignIn.show(activity, this::reload);
-                    } else if (which == 2) {
-                        WebPlayer.setSpoofing(!spoofing);
-                        restartApp();
-                    } else {
-                        skippedId = videoId;
-                        js("window.ytweb && ytweb.pause()");
-                        sync();
-                    }
-                })
+                .setItems(items.toArray(new String[0]), (d, which) -> actions.get(which).run())
                 .show();
     }
 
-    /** The spoofing setting is read once per start, so it takes a restart. */
+    /** The setting is read once per start (ReVanced reads its spoofing once), so: restart. */
     private void restartApp() {
         Intent launch = activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
         if (launch != null) {
